@@ -127,7 +127,26 @@
   }
 
   // ---------- Сеть ----------
-  function peerOpts() { return { debug: 1 }; }
+  // Свой сервер соединений: если рядом с сайтом по адресу peerjs/ отвечает PeerJS Server
+  // (так настроено в nginx из README), используем его. Иначе — общий бесплатный 0.peerjs.com.
+  let SIGNAL = null;
+  const signalReady = (async () => {
+    try {
+      const u = new URL('peerjs/', location.href);
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 2500);
+      const r = await fetch(u, { signal: ctl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      if (!r.ok) return;
+      const j = await r.json();
+      if (j && j.name === 'PeerJS Server') {
+        const secure = u.protocol === 'https:';
+        SIGNAL = { host: u.hostname, port: Number(u.port) || (secure ? 443 : 80), path: u.pathname, secure };
+      }
+    } catch (e) { /* своего сервера нет — работаем через общий */ }
+  })();
+  function peerOpts() { return Object.assign({ debug: 1 }, SIGNAL || {}); }
+  function signalLabel() { return SIGNAL ? 'свой сервер соединений' : 'общий сервер соединений PeerJS'; }
 
   function startHost(code, saved) {
     S.screen = 'net'; S.code = code; S.isHost = true;
@@ -143,6 +162,7 @@
   }
 
   function openHostPeer() {
+    if (!openHostPeer.ready) { signalReady.then(() => { openHostPeer.ready = true; openHostPeer(); }); return; }
     if (S.peer) { try { S.peer.destroy(); } catch (e) {} }
     S.net = 'connecting'; S.netMsg = 'Открываю комнату…';
     if (typeof Peer === 'undefined') { S.net = 'lost'; S.netMsg = 'Не загрузилась библиотека связи (PeerJS). Проверьте интернет и обновите страницу.'; render(); return; }
@@ -202,6 +222,10 @@
     if (typeof Peer === 'undefined') { S.net = 'lost'; S.netMsg = 'Не загрузилась библиотека связи (PeerJS). Проверьте интернет и обновите страницу.'; render(); return; }
     S.net = 'connecting'; S.netMsg = 'Подключаюсь к комнате…';
     render();
+    signalReady.then(() => { if (S.code === code && !S.isHost) openGuestPeer(); });
+  }
+
+  function openGuestPeer() {
     const peer = new Peer(peerOpts());
     S.peer = peer;
     peer.on('open', connectToHost);
@@ -363,7 +387,7 @@
             <input class="grow linkbox" type="text" readonly value="${esc(shareLink())}" id="lnk" aria-label="Ссылка на комнату">
             <button class="primary" id="copy">Скопировать ссылку</button>
           </div>
-          <p class="status-net ${S.net === 'lost' ? 'bad' : ''}" style="margin:0">${S.net === 'ok' ? 'Комната открыта' : esc(S.netMsg)}</p>
+          <p class="status-net ${S.net === 'lost' ? 'bad' : ''}" style="margin:0">${S.net === 'ok' ? 'Комната открыта · ' + signalLabel() : esc(S.netMsg)}</p>
         </div>
         <div class="card stack">
           <h2>Места</h2>
