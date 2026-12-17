@@ -1,0 +1,14 @@
+# /etc/systemd/system/chess4-signal.service — сервер соединений запускается сам и перезапускается при сбое
+[Unit]
+Description=Chess4 signal server (PeerJS)
+After=network.target
+
+[Service]
+WorkingDirectory=/var/www/chess4/server
+ExecStart=/usr/bin/node server.js
+Restart=always
+User=www-data
+Environment=PORT=9000
+
+[Install]
+WantedBy=multi-user.target
