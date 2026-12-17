@@ -4,7 +4,15 @@
   "private": true,
   "description": "Свой сервер соединений (PeerJS) для «Шахмат на четверых»",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "peer": "1.0.2" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "node-turn": "^0.0.6",
+    "peer": "1.0.2"
+  }
 }
